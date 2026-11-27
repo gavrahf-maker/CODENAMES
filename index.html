@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Codenames pomoćnik</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Codenames">
+<meta name="theme-color" content="#14161a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#14161a; --panel:#1f2228; --panel2:#2a2e36; --text:#eef0f3; --muted:#9aa1ad;
+  --blue:#2b8fd6; --red:#e2463a; --beige:#e9dcc6; --black:#0b0b0c; --unk:#4a505b;
+  --accent:#f2c14e;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 24px)}
+h1{font-size:22px;margin:4px 0 14px;letter-spacing:.2px}
+h2{font-size:17px;margin:0 0 10px}
+.muted{color:var(--muted);font-size:14px}
+.panel{background:var(--panel);border-radius:16px;padding:14px;margin-bottom:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{appearance:none;border:0;border-radius:12px;padding:12px 16px;font:600 16px/1 inherit;font-family:inherit;color:var(--text);background:var(--panel2);cursor:pointer}
+.btn.primary{background:var(--accent);color:#1b1b1b}
+.btn.small{padding:9px 12px;font-size:14px}
+.btn:disabled{opacity:.45}
+.btn.wide{flex:1}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--unk)}
+.dot.ok{background:#4cc27a}
+input[type=file]{display:none}
+
+/* grids */
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.tile{border-radius:8px;min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center;
+  font-weight:700;font-size:11.5px;letter-spacing:.2px;padding:4px 2px;line-height:1.1;overflow:hidden;cursor:pointer;
+  background:var(--unk);color:#fff;border:2px solid transparent}
+.tile.B{background:var(--blue)} .tile.R{background:var(--red)}
+.tile.Z{background:var(--beige);color:#2b2620} .tile.K{background:var(--black);border-color:#555}
+.tile.long{font-size:9.5px;letter-spacing:-.2px}
+.tile.xlong{font-size:8px;letter-spacing:-.3px}
+.tile.empty{font-weight:400;opacity:.8}
+.keygrid .tile{min-height:0;aspect-ratio:1}
+
+.groups .g{margin-bottom:12px}
+.groups .gh{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:6px}
+.sw{width:16px;height:16px;border-radius:4px;display:inline-block}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:7px 10px;border-radius:9px;font-weight:700;font-size:14px}
+.chip.B{background:var(--blue)} .chip.R{background:var(--red)} .chip.Z{background:var(--beige);color:#2b2620} .chip.K{background:#000;border:1px solid #666}
+.start{font-weight:700;padding:10px 12px;border-radius:10px;margin-bottom:12px;text-align:center}
+
+/* editor (corner adjust) */
+#editor{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:20}
+#editor.show{display:flex}
+#edTop{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;font-size:15px;color:#ddd;text-align:center}
+#edWrap{flex:1;position:relative;overflow:hidden;touch-action:none}
+#edCanvas{position:absolute;left:0;top:0;touch-action:none}
+#loupe{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid var(--accent);display:none;pointer-events:none;overflow:hidden;background:#000}
+#edBar{display:flex;gap:10px;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px)}
+
+/* sheet */
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;z-index:30}
+#sheet.show{display:flex}
+#sheetBox{background:var(--panel);width:100%;border-radius:18px 18px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 18px)}
+#wordInput{width:100%;font:700 20px inherit;font-family:inherit;padding:12px;border-radius:12px;border:1px solid #444;background:#111;color:#fff;text-transform:uppercase;margin:8px 0 12px}
+.colorPick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.colorPick .tile{min-height:44px;font-size:13px}
+.colorPick .tile.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+
+/* busy overlay */
+#busy{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:40;flex-direction:column;gap:14px;text-align:center;padding:30px}
+#busy.show{display:flex}
+.spinner{width:42px;height:42px;border-radius:50%;border:4px solid #555;border-top-color:var(--accent);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.bar{width:220px;height:6px;background:#333;border-radius:3px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.hidden{display:none!important}
+.warn{color:#ffb4a8;font-size:14px;margin-top:8px}
+</style>
+</head>
+<body>
+
+<h1>Codenames pomoćnik</h1>
+
+<div class="panel">
+  <h2>1. Tabla sa pojmovima</h2>
+  <div class="row">
+    <button class="btn primary wide" id="btnBoard">Slikaj tablu</button>
+    <span class="status"><span class="dot" id="dotBoard"></span><span id="stBoard">nema</span></span>
+  </div>
+  <input type="file" accept="image/*" id="fileBoard">
+</div>
+
+<div class="panel">
+  <h2>2. Mapa (kartica sa poljima)</h2>
+  <div class="row">
+    <button class="btn primary wide" id="btnKey">Slikaj mapu</button>
+    <button class="btn" id="btnKeyManual">Ručno</button>
+    <span class="status"><span class="dot" id="dotKey"></span><span id="stKey">nema</span></span>
+  </div>
+  <input type="file" accept="image/*" id="fileKey">
+  <div id="keyEdit" class="hidden" style="margin-top:12px">
+    <div class="muted" style="margin-bottom:8px">Tapni polje da promeniš boju (plava → crvena → bež → crna).</div>
+    <div class="grid keygrid" id="keyGrid"></div>
+    <div class="muted" id="keyCounts" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<div class="panel" id="resultPanel">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px">
+    <h2 style="margin:0">Raspored</h2>
+    <div class="row">
+      <button class="btn small" id="btnRotate" title="Rotiraj mapu za 90°">↻ Mapa</button>
+      <button class="btn small" id="btnToggleKey">Uredi mapu</button>
+    </div>
+  </div>
+  <div class="muted" style="margin-bottom:8px">Tapni pojam da ispraviš reč ili boju.</div>
+  <div class="grid" id="resGrid"></div>
+  <div class="warn hidden" id="keyWarn"></div>
+  <div style="height:14px"></div>
+  <div id="startInfo"></div>
+  <div class="groups" id="groups"></div>
+</div>
+
+<div class="row">
+  <button class="btn wide" id="btnNew">Nova partija</button>
+</div>
+<p class="muted" style="margin-top:16px">Prvo prepoznavanje teksta preuzima jezičke podatke (nekoliko MB), pa je potreban internet. Posle toga radi i bez njega.</p>
+
+<!-- corner editor -->
+<div id="editor">
+  <div id="edTop">Prevuci 4 žuta ugla na spoljne uglove mreže</div>
+  <div id="edWrap"><canvas id="edCanvas"></canvas><canvas id="loupe" width="120" height="120"></canvas></div>
+  <div id="edBar">
+    <button class="btn" id="edCancel">Otkaži</button>
+    <button class="btn" id="edRotate">↻ 90°</button>
+    <button class="btn primary wide" id="edOk">Potvrdi</button>
+  </div>
+</div>
+
+<!-- edit sheet -->
+<div id="sheet">
+  <div id="sheetBox">
+    <div class="muted" id="sheetTitle">Polje</div>
+    <input id="wordInput" autocomplete="off" autocorrect="off" spellcheck="false">
+    <div class="colorPick" id="colorPick"></div>
+    <div class="row">
+      <button class="btn wide" id="sheetCancel">Otkaži</button>
+      <button class="btn primary wide" id="sheetOk">Sačuvaj</button>
+    </div>
+  </div>
+</div>
+
+<div id="busy"><div class="spinner"></div><div id="busyText">Radim…</div><div class="bar"><i id="busyBar"></i></div></div>
+
+<script>
+'use strict';
+/* ================= state ================= */
+const COLORS = ['B','R','Z','K'];
+const CNAME = {B:'Plavo',R:'Crveno',Z:'Bež (neutralno)',K:'Crno (atentator)'};
+const CSHORT = {B:'Plava',R:'Crvena',Z:'Bež',K:'Crna'};
+let state = { words: Array(25).fill(''), key: Array(25).fill(null) };
+const LS = 'codenames-helper-v1';
+function save(){ try{ localStorage.setItem(LS, JSON.stringify(state)); }catch(e){} }
+function load(){ try{ const s = JSON.parse(localStorage.getItem(LS)); if(s && s.words && s.key) state = s; }catch(e){} }
+
+const $ = id => document.getElementById(id);
+
+/* ================= image helpers ================= */
+const MAXSIDE = 2000;
+function loadImageFile(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, MAXSIDE / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); rej(e); };
+    img.src = url;
+  });
+}
+function rotateCanvas(c){
+  const r = document.createElement('canvas'); r.width = c.height; r.height = c.width;
+  const g = r.getContext('2d'); g.translate(r.width, 0); g.rotate(Math.PI/2); g.drawImage(c, 0, 0); return r;
+}
+/* unit square (u,v) -> quad [TL,TR,BR,BL] */
+function homography(q){
+  const [x0,y0]=q[0],[x1,y1]=q[1],[x2,y2]=q[2],[x3,y3]=q[3];
+  const sx=x0-x1+x2-x3, sy=y0-y1+y2-y3;
+  let a,b,c,d,e,f,g,h;
+  if (Math.abs(sx)<1e-9 && Math.abs(sy)<1e-9){ a=x1-x0;b=x2-x1;c=x0;d=y1-y0;e=y2-y1;f=y0;g=0;h=0; }
+  else{
+    const dx1=x1-x2,dx2=x3-x2,dy1=y1-y2,dy2=y3-y2, den=dx1*dy2-dx2*dy1;
+    g=(sx*dy2-dx2*sy)/den; h=(dx1*sy-sx*dy1)/den;
+    a=x1-x0+g*x1; b=x3-x0+h*x3; c=x0; d=y1-y0+g*y1; e=y3-y0+h*y3; f=y0;
+  }
+  return (u,v)=>{ const w=g*u+h*v+1; return [(a*u+b*v+c)/w,(d*u+e*v+f)/w]; };
+}
+function warp(srcCanvas, quad, W, H){
+  const sw=srcCanvas.width, sh=srcCanvas.height;
+  const sd=srcCanvas.getContext('2d').getImageData(0,0,sw,sh).data;
+  const out=new ImageData(W,H), od=out.data, M=homography(quad);
+  for(let y=0;y<H;y++){
+    const v=(y+.5)/H;
+    for(let x=0;x<W;x++){
+      let [sx,sy]=M((x+.5)/W,v); sx-=.5; sy-=.5;
+      let x0=Math.floor(sx), y0=Math.floor(sy); const fx=sx-x0, fy=sy-y0;
+      x0=Math.max(0,Math.min(sw-2,x0)); y0=Math.max(0,Math.min(sh-2,y0));
+      const i00=(y0*sw+x0)*4, i10=i00+4, i01=i00+sw*4, i11=i01+4, o=(y*W+x)*4;
+      for(let k=0;k<3;k++){
+        od[o+k]=(sd[i00+k]*(1-fx)+sd[i10+k]*fx)*(1-fy)+(sd[i01+k]*(1-fx)+sd[i11+k]*fx)*fy;
+      }
+      od[o+3]=255;
+    }
+  }
+  return out;
+}
+
+/* ================= key card colors ================= */
+function analyzeKey(canvas, quad){
+  const S=500, img=warp(canvas, quad, S, S), d=img.data, c=S/5;
+  const pts=[[.22,.22],[.78,.22],[.22,.78],[.78,.78],[.5,.15],[.5,.85]];
+  const feats=[];
+  for(let r=0;r<5;r++) for(let k=0;k<5;k++){
+    const samples=[];
+    for(const [fx,fy] of pts){
+      const cx=Math.round((k+fx)*c), cy=Math.round((r+fy)*c); let R=0,G=0,B=0,n=0;
+      for(let yy=cy-4;yy<=cy+4;yy++) for(let xx=cx-4;xx<=cx+4;xx++){ const i=(yy*S+xx)*4; R+=d[i];G+=d[i+1];B+=d[i+2];n++; }
+      samples.push([R/n,G/n,B/n]);
+    }
+    const med=j=>{ const a=samples.map(s=>s[j]).sort((p,q)=>p-q); return (a[2]+a[3])/2/255; };
+    const R=med(0),G=med(1),B=med(2), v=Math.max(R,G,B), mn=Math.min(R,G,B);
+    feats.push({v, s:(v-mn)/(v+1e-6), rb:R-B});
+  }
+  const idx=[...Array(25).keys()], key=Array(25);
+  const black=idx.reduce((a,b)=>feats[b].v<feats[a].v?b:a, 0);
+  key[black]='K';
+  const rest=idx.filter(i=>i!==black).sort((a,b)=>feats[a].s-feats[b].s);
+  rest.slice(0,7).forEach(i=>key[i]='Z');
+  rest.slice(7).forEach(i=>key[i]=feats[i].rb>0?'R':'B');
+  return key;
+}
+function guessKeyQuad(canvas){
+  const w=canvas.width,h=canvas.height, s=Math.min(1,300/Math.max(w,h)), W=Math.round(w*s),H=Math.round(h*s);
+  const t=document.createElement('canvas'); t.width=W;t.height=H; t.getContext('2d').drawImage(canvas,0,0,W,H);
+  const d=t.getContext('2d').getImageData(0,0,W,H).data, xs=[], ys=[];
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const i=(y*W+x)*4, r=d[i],g=d[i+1],b=d[i+2], mx=Math.max(r,g,b), mn=Math.min(r,g,b);
+    if(mx>90 && (mx-mn)/mx>.5 && (r>g+40 && r>b+40 || b>r+60)){ xs.push(x); ys.push(y); }
+  }
+  if(xs.length<50) return defaultQuad(canvas);
+  return quadFromPct(xs,ys,s,.02,.98,.02);
+}
+function guessBoardQuad(canvas){
+  const w=canvas.width,h=canvas.height, s=Math.min(1,300/Math.max(w,h)), W=Math.round(w*s),H=Math.round(h*s);
+  const t=document.createElement('canvas'); t.width=W;t.height=H; t.getContext('2d').drawImage(canvas,0,0,W,H);
+  const d=t.getContext('2d').getImageData(0,0,W,H).data, L=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++) L[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];
+  const thr=otsu(L), col=new Float32Array(W), row=new Float32Array(H);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(L[y*W+x]>thr){ col[x]++; row[y]++; }
+  const span=(a)=>{ const mx=Math.max(...a), t=mx*.3; let i0=0,i1=a.length-1; while(i0<a.length-1&&a[i0]<t) i0++; while(i1>0&&a[i1]<t) i1--; return [i0,i1+1]; };
+  const [x0,x1]=span(col), [y0,y1]=span(row);
+  if(x1-x0<20||y1-y0<20) return defaultQuad(canvas);
+  return [[x0/s,y0/s],[x1/s,y0/s],[x1/s,y1/s],[x0/s,y1/s]];
+}
+function otsu(L){
+  const hist=new Array(256).fill(0); for(const v of L) hist[Math.max(0,Math.min(255,v|0))]++;
+  const tot=L.length; let sum=0; for(let i=0;i<256;i++) sum+=i*hist[i];
+  let sB=0,wB=0,best=0,thr=128;
+  for(let i=0;i<256;i++){ wB+=hist[i]; if(!wB) continue; const wF=tot-wB; if(!wF) break; sB+=i*hist[i];
+    const mB=sB/wB, mF=(sum-sB)/wF, b=wB*wF*(mB-mF)**2; if(b>best){best=b;thr=i;} }
+  return thr;
+}
+function quadFromPct(xs,ys,s,lo,hi,pad){
+  const sx=[...xs].sort((a,b)=>a-b), sy=[...ys].sort((a,b)=>a-b);
+  let x0=sx[Math.floor(sx.length*lo)]/s, x1=sx[Math.floor(sx.length*hi)]/s, y0=sy[Math.floor(sy.length*lo)]/s, y1=sy[Math.floor(sy.length*hi)]/s;
+  const px=(x1-x0)*pad, py=(y1-y0)*pad; x0-=px;x1+=px;y0-=py;y1+=py;
+  return [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+}
+function defaultQuad(c){ const w=c.width,h=c.height,m=.12; return [[w*m,h*m],[w*(1-m),h*m],[w*(1-m),h*(1-m)],[w*m,h*(1-m)]]; }
+
+/* ================= board OCR ================= */
+function boxBlur(src,w,h,r){
+  let a=Float32Array.from(src), b=new Float32Array(w*h);
+  for(let pass=0;pass<3;pass++){
+    for(let y=0;y<h;y++){ let acc=0; const o=y*w;
+      for(let x=-r;x<=r;x++) acc+=a[o+Math.max(0,Math.min(w-1,x))];
+      for(let x=0;x<w;x++){ b[o+x]=acc/(2*r+1); acc+=a[o+Math.min(w-1,x+r+1)]-a[o+Math.max(0,x-r)]; } }
+    for(let x=0;x<w;x++){ let acc=0;
+      for(let y=-r;y<=r;y++) acc+=b[Math.max(0,Math.min(h-1,y))*w+x];
+      for(let y=0;y<h;y++){ a[y*w+x]=acc/(2*r+1); acc+=b[Math.min(h-1,y+r+1)*w+x]-b[Math.max(0,y-r)*w+x]; } }
+  }
+  return a;
+}
+/* returns canvas with the isolated upright word, or null */
+function wordCrop(gray, W, x0,y0,cw,ch, thr){
+  const g=new Float32Array(cw*ch);
+  for(let y=0;y<ch;y++) for(let x=0;x<cw;x++) g[y*cw+x]=gray[(y0+y)*W+x0+x];
+  const bg=boxBlur(g,cw,ch,Math.max(4,Math.round(ch*0.12)));
+  const m=new Uint8Array(cw*ch); for(let i=0;i<m.length;i++) m[i]=(bg[i]-g[i]>thr)?1:0;
+  const lab=new Int32Array(cw*ch), comps=[]; let n=0; const stack=[];
+  for(let i=0;i<m.length;i++){ if(!m[i]||lab[i]) continue; n++; let minx=1e9,miny=1e9,maxx=-1,maxy=-1,area=0,sy=0; stack.push(i); lab[i]=n;
+    while(stack.length){ const p=stack.pop(), px=p%cw, py=(p/cw)|0; area++; sy+=py;
+      if(px<minx)minx=px; if(px>maxx)maxx=px; if(py<miny)miny=py; if(py>maxy)maxy=py;
+      const nb=[p-1,p+1,p-cw,p+cw];
+      for(let k=0;k<4;k++){ const q=nb[k]; if(q<0||q>=m.length) continue; if(k<2 && ((q/cw)|0)!==py) continue; if(m[q]&&!lab[q]){lab[q]=n;stack.push(q);} } }
+    comps.push({x:minx,y:miny,w:maxx-minx+1,h:maxy-miny+1,area,cy:sy/area}); }
+  let keep=comps.filter(c=>c.h>ch*.12 && c.h<ch*.5 && c.area>15 && c.x>0 && c.y>0 && c.x+c.w<cw && c.y+c.h<ch);
+  if(!keep.length) return null;
+  let best=null,bs=-1;
+  for(const c of keep){ const s=keep.filter(o=>Math.abs(o.cy-c.cy)<ch*.1).reduce((a,o)=>a+o.area,0); if(s>bs){bs=s;best=c;} }
+  keep=keep.filter(o=>Math.abs(o.cy-best.cy)<ch*.1);
+  const bx0=Math.min(...keep.map(c=>c.x)), by0=Math.min(...keep.map(c=>c.y)), bx1=Math.max(...keep.map(c=>c.x+c.w)), by1=Math.max(...keep.map(c=>c.y+c.h));
+  const th=by1-by0, pad=Math.round(th*.8), padx=Math.round(th*1.4);
+  const cx0=Math.max(0,bx0-padx), cy0=Math.max(0,by0-pad), cx1=Math.min(cw,bx1+padx), cy1=Math.min(ch,by1+pad);
+  const sc=48/Math.max(th,1), ow=Math.round((cx1-cx0)*sc), oh=Math.round((cy1-cy0)*sc);
+  const small=document.createElement('canvas'); small.width=cx1-cx0; small.height=cy1-cy0;
+  const sctx=small.getContext('2d'), id=sctx.createImageData(small.width,small.height);
+  for(let y=cy0;y<cy1;y++) for(let x=cx0;x<cx1;x++){ const ratio=g[y*cw+x]/(bg[y*cw+x]+1), v=Math.max(0,Math.min(255,(ratio-.5)/(.95-.5)*255)), o=((y-cy0)*small.width+(x-cx0))*4; id.data[o]=id.data[o+1]=id.data[o+2]=v; id.data[o+3]=255; }
+  sctx.putImageData(id,0,0);
+  const out=document.createElement('canvas'); const B=16; out.width=ow+2*B; out.height=oh+2*B;
+  const octx=out.getContext('2d'); octx.fillStyle='#fff'; octx.fillRect(0,0,out.width,out.height);
+  octx.imageSmoothingQuality='high'; octx.drawImage(small,B,B,ow,oh);
+  return out;
+}
+function boardCells(canvas, quad){
+  const W=1500,H=1000, img=warp(canvas,quad,W,H), d=img.data, gray=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++) gray[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];
+  const cw=W/5, ch=H/5, cells=[];
+  for(let r=0;r<5;r++) for(let c=0;c<5;c++){
+    const x0=Math.round(c*cw+cw*.04), x1=Math.round((c+1)*cw-cw*.04), y0=Math.round(r*ch+ch*.40), y1=Math.round((r+1)*ch-ch*.12);
+    cells.push({gray,W,x0,y0,w:x1-x0,h:y1-y0});
+  }
+  return cells;
+}
+
+let worker=null, workerLang=null;
+const LETTERS='ABCČĆDĐEFGHIJKLMNOPQRSŠTUVWXYZŽ';
+async function getWorker(progress){
+  if(worker) return worker;
+  if(!window.Tesseract){
+    await new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload=res; s.onerror=()=>rej(new Error('Ne mogu da preuzmem OCR biblioteku (proveri internet).')); document.head.appendChild(s); });
+  }
+  const logger=m=>{ if(m.status && /load|init/i.test(m.status)) progress('Učitavam prepoznavanje teksta…', m.progress||0); };
+  for(const lang of ['hrv','eng']){
+    try{ worker=await Tesseract.createWorker(lang,1,{logger}); workerLang=lang; break; }catch(e){ console.warn('lang fail',lang,e); worker=null; }
+  }
+  if(!worker) throw new Error('Ne mogu da učitam jezičke podatke za OCR (proveri internet).');
+  await worker.setParameters({ tessedit_pageseg_mode:'7', tessedit_char_whitelist:LETTERS, preserve_interword_spaces:'0' });
+  return worker;
+}
+function cleanWord(t){
+  t=(t||'').toUpperCase().replace(/[^A-ZČĆŠŽĐ ]/g,' ').trim();
+  const parts=t.split(/\s+/).filter(Boolean); if(!parts.length) return '';
+  return parts.reduce((a,b)=>b.length>a.length?b:a,'');
+}
+async function ocrBoard(canvas, quad, progress){
+  const w=await getWorker(progress);
+  const cells=boardCells(canvas,quad), words=[];
+  for(let i=0;i<25;i++){
+    progress('Čitam pojmove… '+(i+1)+'/25', i/25);
+    const c=cells[i]; let best={text:'',conf:-1};
+    for(const thr of [25,15,40]){
+      const crop=wordCrop(c.gray,c.W,c.x0,c.y0,c.w,c.h,thr);
+      if(!crop) continue;
+      const {data}=await w.recognize(crop);
+      const text=cleanWord(data.text), conf=text.length>=2?data.confidence:-1;
+      if(conf>best.conf) best={text,conf};
+      if(best.conf>=75) break;
+    }
+    words.push(best.text);
+  }
+  return words;
+}
+
+/* ================= corner editor ================= */
+const ed={canvas:null, quad:null, scale:1, ox:0, oy:0, drag:-1, resolve:null, kind:''};
+function openEditor(canvas, kind){
+  ed.canvas=canvas; ed.kind=kind;
+  ed.quad=kind==='key'?guessKeyQuad(canvas):guessBoardQuad(canvas);
+  $('edTop').textContent = kind==='key' ? 'Prevuci 4 žuta ugla na spoljne uglove mreže 5×5 obojenih polja' : 'Prevuci 4 žuta ugla na spoljne uglove svih 25 kartica';
+  $('editor').classList.add('show');
+  requestAnimationFrame(layoutEditor);
+  return new Promise(res=>ed.resolve=res);
+}
+function layoutEditor(){
+  const wrap=$('edWrap'), cv=$('edCanvas'), W=wrap.clientWidth, H=wrap.clientHeight, dpr=window.devicePixelRatio||1;
+  ed.scale=Math.min(W/ed.canvas.width, H/ed.canvas.height);
+  const dw=ed.canvas.width*ed.scale, dh=ed.canvas.height*ed.scale; ed.ox=(W-dw)/2; ed.oy=(H-dh)/2;
+  cv.width=W*dpr; cv.height=H*dpr; cv.style.width=W+'px'; cv.style.height=H+'px';
+  drawEditor();
+}
+function drawEditor(){
+  const cv=$('edCanvas'), g=cv.getContext('2d'), dpr=window.devicePixelRatio||1;
+  g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,cv.width,cv.height);
+  g.drawImage(ed.canvas, ed.ox, ed.oy, ed.canvas.width*ed.scale, ed.canvas.height*ed.scale);
+  const toS=p=>[ed.ox+p[0]*ed.scale, ed.oy+p[1]*ed.scale], M=homography(ed.quad);
+  g.lineWidth=1.5; g.strokeStyle='rgba(242,193,78,.9)';
+  for(let i=0;i<=5;i++){
+    g.beginPath(); for(let t=0;t<=20;t++){ const p=toS(M(i/5,t/20)); t?g.lineTo(...p):g.moveTo(...p);} g.stroke();
+    g.beginPath(); for(let t=0;t<=20;t++){ const p=toS(M(t/20,i/5)); t?g.lineTo(...p):g.moveTo(...p);} g.stroke();
+  }
+  if(ed.kind==='board'){ // show where the word is read
+    g.fillStyle='rgba(242,193,78,.18)';
+    for(let r=0;r<5;r++) for(let c=0;c<5;c++){
+      const u0=(c+.04)/5,u1=(c+.96)/5,v0=(r+.40)/5,v1=(r+.88)/5;
+      g.beginPath(); [[u0,v0],[u1,v0],[u1,v1],[u0,v1]].forEach((p,i)=>{const s=toS(M(...p)); i?g.lineTo(...s):g.moveTo(...s);}); g.fill();
+    }
+  }
+  ed.quad.forEach(p=>{ const [x,y]=toS(p); g.beginPath(); g.arc(x,y,13,0,Math.PI*2); g.fillStyle='rgba(242,193,78,.35)'; g.fill(); g.lineWidth=3; g.strokeStyle='#f2c14e'; g.stroke(); g.beginPath(); g.arc(x,y,2.5,0,Math.PI*2); g.fillStyle='#f2c14e'; g.fill(); });
+}
+function drawLoupe(p){
+  const L=$('loupe'), g=L.getContext('2d'), z=3/ed.scale*ed.scale; // 3x on screen
+  const [sx,sy]=[ed.ox+p[0]*ed.scale, ed.oy+p[1]*ed.scale];
+  L.style.display='block'; L.style.left=(sx<170? (ed.ox+ (ed.canvas.width*ed.scale) -130):10)+'px'; L.style.top='10px';
+  g.clearRect(0,0,120,120); const zoom=3, srcSize=120/(zoom*ed.scale);
+  g.drawImage(ed.canvas, p[0]-srcSize/2, p[1]-srcSize/2, srcSize, srcSize, 0,0,120,120);
+  g.strokeStyle='#f2c14e'; g.lineWidth=1.5; g.beginPath(); g.moveTo(60,45);g.lineTo(60,75);g.moveTo(45,60);g.lineTo(75,60); g.stroke();
+}
+(function bindEditor(){
+  const cv=$('edCanvas');
+  const pos=e=>{ const r=cv.getBoundingClientRect(), t=e.touches?e.touches[0]:e; return [t.clientX-r.left, t.clientY-r.top]; };
+  const toImg=([x,y])=>[(x-ed.ox)/ed.scale,(y-ed.oy)/ed.scale];
+  let grab=[0,0];
+  const start=e=>{ e.preventDefault(); const p=pos(e); let bi=-1,bd=1e9;
+    ed.quad.forEach((q,i)=>{ const d=Math.hypot(ed.ox+q[0]*ed.scale-p[0], ed.oy+q[1]*ed.scale-p[1]); if(d<bd){bd=d;bi=i;} });
+    if(bd<60){ ed.drag=bi; const q=ed.quad[bi]; grab=[q[0]-toImg(p)[0], q[1]-toImg(p)[1]]; drawLoupe(q); } };
+  const move=e=>{ if(ed.drag<0) return; e.preventDefault(); const ip=toImg(pos(e));
+    const q=[Math.max(0,Math.min(ed.canvas.width,ip[0]+grab[0])), Math.max(0,Math.min(ed.canvas.height,ip[1]+grab[1]))];
+    ed.quad[ed.drag]=q; drawEditor(); drawLoupe(q); };
+  const end=()=>{ ed.drag=-1; $('loupe').style.display='none'; };
+  cv.addEventListener('touchstart',start,{passive:false}); cv.addEventListener('touchmove',move,{passive:false}); cv.addEventListener('touchend',end);
+  cv.addEventListener('mousedown',start); window.addEventListener('mousemove',move); window.addEventListener('mouseup',end);
+  window.addEventListener('resize',()=>{ if($('editor').classList.contains('show')) layoutEditor(); });
+  $('edCancel').onclick=()=>{ $('editor').classList.remove('show'); ed.resolve(null); };
+  $('edOk').onclick=()=>{ $('editor').classList.remove('show'); ed.resolve({canvas:ed.canvas, quad:ed.quad}); };
+  $('edRotate').onclick=()=>{ ed.canvas=rotateCanvas(ed.canvas); ed.quad=ed.kind==='key'?guessKeyQuad(ed.canvas):guessBoardQuad(ed.canvas); layoutEditor(); };
+})();
+
+/* ================= busy ================= */
+function busy(on,text,p){ $('busy').classList.toggle('show',on); if(text) $('busyText').textContent=text; $('busyBar').style.width=Math.round((p||0)*100)+'%'; }
+
+/* ================= flows ================= */
+$('btnBoard').onclick=()=>$('fileBoard').click();
+$('btnKey').onclick=()=>$('fileKey').click();
+$('fileBoard').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{
+    const c=await loadImageFile(f); const r=await openEditor(c,'board'); if(!r) return;
+    busy(true,'Pripremam…',0);
+    const words=await ocrBoard(r.canvas,r.quad,(t,p)=>busy(true,t,p));
+    state.words=words; save(); render();
+  }catch(err){ alertMsg(err.message||String(err)); }
+  finally{ busy(false); }
+};
+$('fileKey').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{
+    const c=await loadImageFile(f); const r=await openEditor(c,'key'); if(!r) return;
+    state.key=analyzeKey(r.canvas,r.quad); save(); render();
+  }catch(err){ alertMsg(err.message||String(err)); }
+};
+$('btnKeyManual').onclick=$('btnToggleKey').onclick=()=>{ $('keyEdit').classList.toggle('hidden'); render(); if(!$('keyEdit').classList.contains('hidden')) $('keyEdit').scrollIntoView({behavior:'smooth',block:'center'}); };
+$('btnRotate').onclick=()=>{ // clockwise
+  const k=state.key, n=Array(25); for(let r=0;r<5;r++) for(let c=0;c<5;c++) n[r*5+c]=k[(4-c)*5+r]; state.key=n; save(); render(); };
+$('btnNew').onclick=()=>{ if(confirm('Obrisati pojmove i mapu?')){ state={words:Array(25).fill(''),key:Array(25).fill(null)}; save(); render(); } };
+function alertMsg(m){ busy(false); setTimeout(()=>alert(m),50); }
+
+/* edit sheet */
+let editIdx=-1, editColor=null;
+function openSheet(i){
+  editIdx=i; editColor=state.key[i];
+  $('sheetTitle').textContent='Red '+(Math.floor(i/5)+1)+', kolona '+(i%5+1);
+  $('wordInput').value=state.words[i]||'';
+  renderPick(); $('sheet').classList.add('show'); setTimeout(()=>$('wordInput').focus(),50);
+}
+function renderPick(){
+  $('colorPick').innerHTML=COLORS.map(c=>`<div class="tile ${c} ${editColor===c?'sel':''}" data-c="${c}">${CSHORT[c]}</div>`).join('');
+  $('colorPick').querySelectorAll('.tile').forEach(t=>t.onclick=()=>{ editColor=t.dataset.c; renderPick(); });
+}
+$('sheetCancel').onclick=()=>$('sheet').classList.remove('show');
+$('sheetOk').onclick=()=>{ state.words[editIdx]=$('wordInput').value.trim().toUpperCase(); state.key[editIdx]=editColor; save(); $('sheet').classList.remove('show'); render(); };
+$('sheet').onclick=e=>{ if(e.target.id==='sheet') $('sheet').classList.remove('show'); };
+
+/* ================= render ================= */
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function render(){
+  const hasWords=state.words.some(w=>w), hasKey=state.key.every(k=>k);
+  $('dotBoard').classList.toggle('ok',hasWords); $('stBoard').textContent=hasWords?state.words.filter(Boolean).length+'/25':'nema';
+  $('dotKey').classList.toggle('ok',hasKey); $('stKey').textContent=hasKey?'učitana':'nema';
+
+  // key editor grid
+  $('keyGrid').innerHTML=state.key.map((k,i)=>`<div class="tile ${k||''}" data-i="${i}"></div>`).join('');
+  $('keyGrid').querySelectorAll('.tile').forEach(t=>t.onclick=()=>{ const i=+t.dataset.i, k=state.key[i]; state.key[i]=COLORS[(COLORS.indexOf(k)+1)%4]; save(); render(); });
+  const cnt={B:0,R:0,Z:0,K:0}; state.key.forEach(k=>{ if(k) cnt[k]++; });
+  $('keyCounts').textContent=`Plavih ${cnt.B} · crvenih ${cnt.R} · bež ${cnt.Z} · crnih ${cnt.K}`;
+  const ok=(cnt.K===1 && cnt.Z===7 && ((cnt.B===9&&cnt.R===8)||(cnt.B===8&&cnt.R===9)));
+  $('keyWarn').classList.toggle('hidden', !hasKey || ok);
+  $('keyWarn').textContent=`Mapa nije uobičajena (plavih ${cnt.B}, crvenih ${cnt.R}, bež ${cnt.Z}, crnih ${cnt.K}; treba 9/8/7/1). Proveri boje.`;
+
+  // result grid
+  $('resGrid').innerHTML=state.words.map((w,i)=>`<div class="tile ${state.key[i]||''} ${w?'':'empty'} ${w.length>=11?'xlong':w.length>=8?'long':''}" data-i="${i}">${w?esc(w):'—'}</div>`).join('');
+  $('resGrid').querySelectorAll('.tile').forEach(t=>t.onclick=()=>openSheet(+t.dataset.i));
+
+  // groups
+  if(hasKey){
+    const first=cnt.B>cnt.R?'B':cnt.R>cnt.B?'R':null;
+    $('startInfo').innerHTML=first?`<div class="start" style="background:${first==='B'?'var(--blue)':'var(--red)'}">Počinje ${first==='B'?'plavi':'crveni'} tim (ima ${cnt[first]} pojmova)</div>`:'';
+    $('groups').innerHTML=['K','B','R','Z'].map(c=>{
+      const items=state.words.map((w,i)=>({w,i})).filter(o=>state.key[o.i]===c);
+      return `<div class="g"><div class="gh"><span class="sw chip ${c}" style="padding:0"></span>${CNAME[c]} (${items.length})</div>
+        <div class="chips">${items.map(o=>`<span class="chip ${c}">${o.w?esc(o.w):'?'}</span>`).join('')}</div></div>`;
+    }).join('');
+  } else { $('startInfo').innerHTML=''; $('groups').innerHTML='<div class="muted">Slikaj mapu ili je unesi ručno da vidiš raspored po bojama.</div>'; }
+}
+
+load(); render();
+if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+// test hooks
+window.__cn={loadImageFile,analyzeKey,boardCells,wordCrop,guessKeyQuad,guessBoardQuad,state:()=>state};
+</script>
+</body>
+</html>
